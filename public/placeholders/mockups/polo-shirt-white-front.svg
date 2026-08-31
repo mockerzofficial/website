@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 700" width="600" height="700">
+  <rect width="600" height="700" fill="#f4f3f0"/>
+  <path d="M235,145 L300,190 L365,145 C405,150 440,175 460,215 L500,280 L460,315 L430,265 L430,630 C430,652 412,670 390,670 L210,670 C188,670 170,652 170,630 L170,265 L140,315 L100,280 L140,215 C160,175 195,150 235,145 Z" fill="#ffffff" stroke="#d4d4d4" stroke-width="3"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle">
+    <text x="300" y="690" font-size="15" fill="#9a9a93" letter-spacing="2">MOCKERZ PLACEHOLDER MOCKUP</text>
+  </g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#1a1a1a">
+    <text x="300" y="400" font-size="20" font-weight="700" opacity="0.85">Polo Shirt</text>
+    <text x="300" y="428" font-size="15" opacity="0.7">White · FRONT</text>
+  </g>
+</svg>

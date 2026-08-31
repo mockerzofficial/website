@@ -1,0 +1,450 @@
+// MOCKERZ — Custom Apparel Platform
+// Data model covers Phase 1-4 of the roadmap so later phases don't require
+// re-architecture. Only Phase 1 entities are actively read/written by the
+// current UI; the rest exist so the schema doesn't change shape later.
+//
+// NOTE ON PROVIDER: this repo runs on SQLite in development so the app is
+// runnable with zero external services. SQLite does not support native
+// Prisma `enum` types, so status/role/type fields are modeled as `String`
+// with allowed values enforced in application code (see src/lib/constants.ts).
+// For production, swap `provider = "sqlite"` for `"postgresql"`, point
+// DATABASE_URL at a real database, and re-run `prisma migrate dev` — the
+// rest of the schema is Postgres-compatible as-is (Json fields included).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ── Identity & access ────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("CUSTOMER") // CUSTOMER | ADMIN | STAFF | PRODUCTION | SUPER_ADMIN
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  customer Customer?
+  designs  Design[]
+  carts    Cart[]
+
+  @@index([role])
+}
+
+model Customer {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone        String?
+  customerType String   @default("RETAIL") // RETAIL | COMMUNITY | CORPORATE | RESELLER
+  companyName  String?
+  addressLine  String?
+  city         String?
+  province     String?
+  postalCode   String?
+  createdAt    DateTime @default(now())
+
+  orders Order[]
+
+  @@index([customerType])
+}
+
+// ── Catalog ───────────────────────────────────────────────────────────────
+
+model Category {
+  id       String     @id @default(cuid())
+  name     String
+  slug     String     @unique
+  parentId String?
+  parent   Category?  @relation("CategoryToCategory", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryToCategory")
+
+  products Product[]
+
+  @@index([parentId])
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  sku         String   @unique
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+  description String
+  material    String
+  weightGram  Int      @default(0)
+  basePrice   Int // in IDR (smallest whole unit, no decimals)
+  hpp         Int      @default(0) // cost price, admin-only
+  gender      String   @default("UNISEX") // MALE | FEMALE | UNISEX | KIDS
+  status      String   @default("ACTIVE") // ACTIVE | ARCHIVED | DRAFT
+  isFeatured  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  images          ProductImage[]
+  variants        ProductVariant[]
+  mockups         Mockup[]
+  printableAreas  PrintableArea[]
+  printingMethods ProductPrintingMethod[]
+  customerPrices  CustomerTypePrice[]
+  designs         Design[]
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
+
+  @@index([categoryId])
+  @@index([status])
+}
+
+model Color {
+  id      String @id @default(cuid())
+  name    String @unique
+  hexCode String
+
+  variants ProductVariant[]
+  mockups  Mockup[]
+}
+
+model Size {
+  id        String @id @default(cuid())
+  label     String @unique // S, M, L, XL, XXL
+  sortOrder Int    @default(0)
+
+  variants ProductVariant[]
+}
+
+model ProductVariant {
+  id            String  @id @default(cuid())
+  productId     String
+  product       Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  colorId       String
+  color         Color   @relation(fields: [colorId], references: [id])
+  sizeId        String
+  size          Size    @relation(fields: [sizeId], references: [id])
+  sku           String  @unique
+  priceOverride Int? // overrides Product.basePrice when set
+
+  inventory  Inventory?
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@unique([productId, colorId, sizeId])
+  @@index([productId])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String  @default("")
+  sortOrder Int     @default(0)
+}
+
+// product -> color -> side -> mockup image (admin-editable, never hard-coded)
+model Mockup {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  colorId   String
+  color     Color   @relation(fields: [colorId], references: [id])
+  side      String // FRONT | BACK | LEFT_SLEEVE | RIGHT_SLEEVE
+  imageUrl  String
+
+  @@unique([productId, colorId, side])
+  @@index([productId])
+}
+
+// admin-configurable printable area per product per side, in mockup-image px space
+model PrintableArea {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  side      String // FRONT | BACK | LEFT_SLEEVE | RIGHT_SLEEVE
+  x         Int
+  y         Int
+  width     Int
+  height    Int
+
+  @@unique([productId, side])
+  @@index([productId])
+}
+
+// ── Printing & pricing ───────────────────────────────────────────────────
+
+model PrintingMethod {
+  id          String  @id @default(cuid())
+  name        String  @unique // DTF | Screen Printing | Embroidery | Sublimation
+  code        String  @unique
+  description String  @default("")
+  minQuantity Int     @default(1)
+  maxWidthMm  Int
+  maxHeightMm Int
+  active      Boolean @default(true)
+
+  products      ProductPrintingMethod[]
+  pricingRules  PricingRule[]
+  quantityTiers QuantityTier[]
+  cartItems     CartItem[]
+  orderItems    OrderItem[]
+}
+
+model ProductPrintingMethod {
+  id               String         @id @default(cuid())
+  productId        String
+  product          Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  printingMethodId String
+  printingMethod   PrintingMethod @relation(fields: [printingMethodId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, printingMethodId])
+}
+
+// price of a printing method at a given position (front/back/sleeve)
+model PricingRule {
+  id               String         @id @default(cuid())
+  printingMethodId String
+  printingMethod   PrintingMethod @relation(fields: [printingMethodId], references: [id], onDelete: Cascade)
+  side             String // FRONT | BACK | LEFT_SLEEVE | RIGHT_SLEEVE
+  price            Int
+
+  @@unique([printingMethodId, side])
+}
+
+// quantity break discount, optionally scoped to one printing method (null = global)
+model QuantityTier {
+  id               String          @id @default(cuid())
+  printingMethodId String?
+  printingMethod   PrintingMethod? @relation(fields: [printingMethodId], references: [id], onDelete: Cascade)
+  minQty           Int
+  maxQty           Int? // null = unbounded (e.g. 100+)
+  discountType     String // FIXED_PRICE | PERCENTAGE
+  discountValue    Int // IDR when FIXED_PRICE, percent (0-100) when PERCENTAGE
+
+  @@index([printingMethodId])
+}
+
+// per-customer-type price override for a product (RETAIL/RESELLER/CORPORATE/COMMUNITY)
+model CustomerTypePrice {
+  id           String  @id @default(cuid())
+  productId    String
+  product      Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customerType String
+  price        Int
+
+  @@unique([productId, customerType])
+}
+
+model Promotion {
+  id            String    @id @default(cuid())
+  code          String    @unique
+  description   String    @default("")
+  discountType  String // FIXED_PRICE | PERCENTAGE
+  discountValue Int
+  startsAt      DateTime?
+  endsAt        DateTime?
+  active        Boolean   @default(true)
+}
+
+// ── Designer ─────────────────────────────────────────────────────────────
+
+model Design {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+  colorId    String
+  name       String   @default("Untitled Design")
+  previewUrl String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  sides      DesignSide[]
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([userId])
+}
+
+model DesignSide {
+  id         String @id @default(cuid())
+  designId   String
+  design     Design @relation(fields: [designId], references: [id], onDelete: Cascade)
+  side       String // FRONT | BACK | LEFT_SLEEVE | RIGHT_SLEEVE
+  canvasJson String // fabric.js canvas.toJSON() serialized
+
+  objects DesignObject[]
+
+  @@unique([designId, side])
+}
+
+// normalized per-object records, derived from canvasJson, kept for future
+// server-side validation/analytics without re-parsing the fabric.js blob
+model DesignObject {
+  id           String     @id @default(cuid())
+  designSideId String
+  designSide   DesignSide @relation(fields: [designSideId], references: [id], onDelete: Cascade)
+  type         String // TEXT | IMAGE | SHAPE
+  x            Float
+  y            Float
+  width        Float
+  height       Float
+  rotation     Float      @default(0)
+  properties   String     @default("{}") // JSON blob (font, color, src, ...)
+
+  @@index([designSideId])
+}
+
+model Template {
+  id           String @id @default(cuid())
+  name         String
+  category     String // Typography | Minimal | Sport | School | Community | Event | Corporate | Anniversary | Birthday | Family
+  thumbnailUrl String
+  canvasJson   String
+}
+
+// ── Cart ─────────────────────────────────────────────────────────────────
+
+model Cart {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String? // guest cart key
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items CartItem[]
+
+  @@index([userId])
+  @@index([sessionId])
+}
+
+model CartItem {
+  id               String          @id @default(cuid())
+  cartId           String
+  cart             Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId        String
+  product          Product         @relation(fields: [productId], references: [id])
+  variantId        String
+  variant          ProductVariant  @relation(fields: [variantId], references: [id])
+  printingMethodId String?
+  printingMethod   PrintingMethod? @relation(fields: [printingMethodId], references: [id])
+  printingSides    String          @default("[]") // JSON array of sides printed, e.g. ["FRONT","BACK"]
+  designId         String?
+  design           Design?         @relation(fields: [designId], references: [id])
+  quantity         Int
+  unitPrice        Int // server-computed at time of add, IDR
+  subtotal         Int
+
+  @@index([cartId])
+}
+
+// ── Orders ───────────────────────────────────────────────────────────────
+
+model Order {
+  id              String   @id @default(cuid())
+  orderNumber     String   @unique
+  customerId      String
+  customer        Customer @relation(fields: [customerId], references: [id])
+  status          String   @default("NEW")
+  // NEW -> PAYMENT_PENDING -> PAID -> DESIGN_REVIEW -> PRODUCTION -> QC -> PACKING -> SHIPPED -> COMPLETED (or CANCELLED)
+  subtotal        Int
+  shippingCost    Int      @default(0)
+  discountTotal   Int      @default(0)
+  total           Int
+  shippingName    String
+  shippingPhone   String
+  shippingAddress String
+  shippingCity    String
+  shippingCourier String?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  items    OrderItem[]
+  payments Payment[]
+  shipment Shipment?
+
+  @@index([customerId])
+  @@index([status])
+}
+
+model OrderItem {
+  id                 String          @id @default(cuid())
+  orderId            String
+  order              Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId          String
+  product            Product         @relation(fields: [productId], references: [id])
+  variantId          String
+  variant            ProductVariant  @relation(fields: [variantId], references: [id])
+  printingMethodId   String?
+  printingMethod     PrintingMethod? @relation(fields: [printingMethodId], references: [id])
+  printingSides      String          @default("[]")
+  designId           String?
+  design             Design?         @relation(fields: [designId], references: [id])
+  designSnapshotJson String? // frozen copy of design at order time (production artwork source)
+  quantity           Int
+  unitPrice          Int
+  subtotal           Int
+
+  @@index([orderId])
+}
+
+model Payment {
+  id             String    @id @default(cuid())
+  orderId        String
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider       String    @default("MANUAL") // gateway-ready: MANUAL | MIDTRANS | XENDIT | ...
+  status         String    @default("PENDING") // PENDING | PAID | FAILED | REFUNDED
+  amount         Int
+  transactionRef String?
+  paidAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([orderId])
+}
+
+model Shipment {
+  id                  String    @id @default(cuid())
+  orderId             String    @unique
+  order               Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  courier             String?
+  trackingNumber      String?
+  cost                Int       @default(0)
+  status              String    @default("NOT_SHIPPED") // NOT_SHIPPED | SHIPPED | IN_TRANSIT | DELIVERED
+  estimatedDeliveryAt DateTime?
+  shippedAt           DateTime?
+}
+
+// ── Inventory ────────────────────────────────────────────────────────────
+
+model Inventory {
+  id        String         @id @default(cuid())
+  variantId String         @unique
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  available Int            @default(0)
+  reserved  Int            @default(0)
+  sold      Int            @default(0)
+  damaged   Int            @default(0)
+
+  transactions InventoryTransaction[]
+}
+
+model InventoryTransaction {
+  id          String    @id @default(cuid())
+  inventoryId String
+  inventory   Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  type        String // RESTOCK | RESERVE | RELEASE | SALE | DAMAGE | ADJUSTMENT
+  quantity    Int
+  note        String    @default("")
+  createdAt   DateTime  @default(now())
+
+  @@index([inventoryId])
+}

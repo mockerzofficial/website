@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <rect width="800" height="800" fill="#1c1c1c"/>
+  <rect x="0" y="0" width="800" height="800" fill="black" opacity="0.03"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#f5f5f5">
+    <text x="400" y="380" font-size="28" font-weight="700">Combed 24s T-Shirt</text>
+    <text x="400" y="415" font-size="17" opacity="0.75">Front View</text>
+  </g>
+  <text x="400" y="770" font-family="Arial, sans-serif" text-anchor="middle" font-size="14" fill="#f5f5f5" opacity="0.55" letter-spacing="2">PLACEHOLDER IMAGE</text>
+</svg>

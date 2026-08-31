@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 700" width="600" height="700">
+  <rect width="600" height="700" fill="#f4f3f0"/>
+  <path d="M220,150 C220,110 260,80 300,80 C340,80 380,110 380,150 L380,150 C430,140 470,170 490,220 L540,300 L490,330 L460,270 L460,620 C460,650 435,670 405,670 L195,670 C165,670 140,650 140,620 L140,270 L110,330 L60,300 L110,220 C130,170 170,140 220,150 Z" fill="#1f2a44" stroke="rgba(0,0,0,0.18)" stroke-width="3"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle">
+    <text x="300" y="690" font-size="15" fill="#9a9a93" letter-spacing="2">MOCKERZ PLACEHOLDER MOCKUP</text>
+  </g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#f5f5f5">
+    <text x="300" y="400" font-size="20" font-weight="700" opacity="0.85">Hoodie</text>
+    <text x="300" y="428" font-size="15" opacity="0.7">Navy · RIGHT SLEEVE</text>
+  </g>
+</svg>

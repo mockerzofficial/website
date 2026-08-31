@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+:root {
+  /* MOCKERZ design tokens — bold, ink-and-paper, apparel-forward.
+     Not a generic AI-purple theme on purpose. */
+  --color-paper: #f7f6f2;
+  --color-paper-raised: #ffffff;
+  --color-ink: #131313;
+  --color-ink-soft: #45443f;
+  --color-ink-muted: #85837a;
+  --color-border: #e4e1d8;
+  --color-border-strong: #c9c5b6;
+
+  --color-accent: #ff4e1f;
+  --color-accent-foreground: #fff7f2;
+  --color-accent-soft: #ffe6da;
+
+  --color-success: #167a4c;
+  --color-success-soft: #e2f4ea;
+  --color-warning: #a86400;
+  --color-warning-soft: #fbedd3;
+  --color-danger: #c22f2f;
+  --color-danger-soft: #fbe4e2;
+
+  --radius-card: 1.1rem;
+}
+
+@theme inline {
+  --color-paper: var(--color-paper);
+  --color-paper-raised: var(--color-paper-raised);
+  --color-ink: var(--color-ink);
+  --color-ink-soft: var(--color-ink-soft);
+  --color-ink-muted: var(--color-ink-muted);
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+
+  --color-accent: var(--color-accent);
+  --color-accent-foreground: var(--color-accent-foreground);
+  --color-accent-soft: var(--color-accent-soft);
+
+  --color-success: var(--color-success);
+  --color-success-soft: var(--color-success-soft);
+  --color-warning: var(--color-warning);
+  --color-warning-soft: var(--color-warning-soft);
+  --color-danger: var(--color-danger);
+  --color-danger-soft: var(--color-danger-soft);
+
+  --font-display: var(--font-space-grotesk);
+  --font-sans: var(--font-inter);
+
+  --radius-card: var(--radius-card);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-accent-foreground);
+}
+
+.font-display {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+}
