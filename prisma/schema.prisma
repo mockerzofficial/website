@@ -448,3 +448,422 @@ model InventoryTransaction {
 
   @@index([inventoryId])
 }
+
+// ── ERP Produksi (/erp) ───────────────────────────────────────────────────
+// Internal production ERP. Separate from the storefront models above: staff
+// never share accounts with customers. Workflow follows SOP-ADM-01; allowed
+// string values live in src/lib/erp/*. Calendar days are "YYYY-MM-DD" strings
+// in WITA; money is whole Rupiah.
+
+model Staff {
+  id                 String    @id @default(cuid())
+  username           String    @unique
+  name               String
+  role               String
+  branch             String? // null = semua cabang
+  passwordHash       String
+  mustChangePassword Boolean   @default(true)
+  active             Boolean   @default(true)
+  failedLogins       Int       @default(0)
+  lockedUntil        DateTime?
+  createdAt          DateTime  @default(now())
+
+  sessions   StaffSession[]
+  salesOrder JobOrder[]
+  steps      JobStep[]      @relation("StepOwner")
+  takeovers  JobStep[]      @relation("StepPendingOwner")
+  events     JobEvent[]
+  prints     PrintRun[]
+  presses    PressRun[]
+  qcs        QcRecord[]     @relation("QcInspector")
+  qcDecided  QcRecord[]     @relation("QcDecider")
+
+  @@index([role, active])
+}
+
+model StaffSession {
+  tokenHash String   @id
+  staffId   String
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([staffId])
+}
+
+model JobOrder {
+  id               String    @id @default(cuid())
+  number           String    @unique // kode cabang + 4 digit terakhir nomor SO
+  soNumber         String
+  branch           String
+  salesId          String
+  sales            Staff     @relation(fields: [salesId], references: [id])
+  orderDate        String
+  deadline         DateTime
+  customerName     String
+  phone            String?
+  orderType        String
+  method           String // DTF | SABLON | POLOS | VENDOR
+  priority         String    @default("Normal")
+  shirtSource      String
+  product          String
+  material         String?
+  mockupApproved   Boolean   @default(false)
+  approvalEvidence String?
+  printPosition    String?
+  printSides       Int       @default(1)
+  designFile       String?
+  dtfMeters        Float     @default(0)
+  dtfPricePerMeter Int       @default(0)
+  extraCost        Int       @default(0)
+  discount         Int       @default(0)
+  paymentMethod    String?
+  creditApprovedBy String? // tempo hanya sah bila disetujui Finance
+  delivery         String // Diambil | Dikirim
+  address          String?
+  notes            String?
+  plannedDate      String?
+  shortagePcs      Int       @default(0) // kekurangan yang disetujui Leader
+  revision         Int       @default(0)
+  status           String    @default("AKTIF") // AKTIF | SELESAI | BATAL
+  createdAt        DateTime  @default(now())
+  closedAt         DateTime?
+
+  items     JobOrderItem[]
+  steps     JobStep[]
+  events    JobEvent[]
+  payments  OrderPayment[]
+  design    DesignRecord?
+  prints    PrintRun[]
+  presses   PressRun[]
+  qcs       QcRecord[]
+  stock     StockTransaction[]
+  delivered Delivery?
+  planItems DailyPlanItem[]
+
+  @@index([status, deadline])
+  @@index([plannedDate])
+}
+
+model JobOrderItem {
+  id           String   @id @default(cuid())
+  jobOrderId   String
+  jobOrder     JobOrder @relation(fields: [jobOrderId], references: [id], onDelete: Cascade)
+  position     Int
+  color        String
+  sleeve       String
+  sizeCategory String   @default("Dewasa")
+  basePrice    Int
+  s            Int      @default(0)
+  m            Int      @default(0)
+  l            Int      @default(0)
+  xl           Int      @default(0)
+  xxl          Int      @default(0)
+  xxxl         Int      @default(0)
+  xxxxl        Int      @default(0)
+  xxxxxl       Int      @default(0)
+
+  @@index([jobOrderId])
+}
+
+model JobStep {
+  id             String    @id @default(cuid())
+  jobOrderId     String
+  jobOrder       JobOrder  @relation(fields: [jobOrderId], references: [id], onDelete: Cascade)
+  key            String
+  status         String // TERKUNCI | MENUNGGU | DIKERJAKAN | SELESAI
+  ownerId        String?
+  owner          Staff?    @relation("StepOwner", fields: [ownerId], references: [id])
+  pendingOwnerId String?
+  pendingOwner   Staff?    @relation("StepPendingOwner", fields: [pendingOwnerId], references: [id])
+  since          DateTime  @default(now()) // kapan masuk status sekarang
+  doneAt         DateTime?
+
+  @@unique([jobOrderId, key])
+  @@index([key, status])
+}
+
+// Jejak paraf dan perpindahan tanggung jawab. Hanya ditambah, tidak diubah.
+model JobEvent {
+  id         String   @id @default(cuid())
+  jobOrderId String
+  jobOrder   JobOrder @relation(fields: [jobOrderId], references: [id], onDelete: Cascade)
+  step       String?
+  type       String
+  actorId    String
+  actor      Staff    @relation(fields: [actorId], references: [id])
+  note       String?
+  at         DateTime @default(now())
+
+  @@index([jobOrderId, at])
+}
+
+model DesignRecord {
+  jobOrderId  String   @id
+  jobOrder    JobOrder @relation(fields: [jobOrderId], references: [id], onDelete: Cascade)
+  approvedAt  DateTime
+  fileReadyAt DateTime
+  revisions   Int
+  fileName    String
+  designerId  String
+}
+
+model DtfOrder {
+  id               String    @id @default(cuid())
+  noteNumber       String    @unique
+  branch           String
+  customerName     String
+  phone            String?
+  lengthCm         Float
+  total            Int
+  paymentMethod    String
+  creditApprovedBy String?
+  delivery         String
+  address          String?
+  priority         String    @default("Normal")
+  deadline         DateTime
+  designApproved   Boolean   @default(false)
+  readyToPrint     Boolean   @default(false)
+  status           String    @default("ANTRIAN") // ANTRIAN | CETAK | SELESAI | HOLD | DISERAHKAN
+  notes            String?
+  createdById      String
+  createdAt        DateTime  @default(now())
+  printedAt        DateTime?
+
+  payments  OrderPayment[]
+  prints    PrintRun[]
+  delivered Delivery?
+
+  @@index([status, deadline])
+  @@index([createdAt])
+}
+
+model OrderPayment {
+  id         String    @id @default(cuid())
+  jobOrderId String?
+  jobOrder   JobOrder? @relation(fields: [jobOrderId], references: [id])
+  dtfOrderId String?
+  dtfOrder   DtfOrder? @relation(fields: [dtfOrderId], references: [id])
+  amount     Int
+  method     String
+  reference  String?
+  staffId    String
+  at         DateTime  @default(now())
+
+  @@index([jobOrderId])
+  @@index([dtfOrderId])
+}
+
+model Machine {
+  id             String     @id @default(cuid())
+  name           String     @unique
+  metersPerHour  Float
+  status         String     @default("SIAP") // SIAP | PERBAIKAN
+  statusNote     String?
+  prints         PrintRun[]
+}
+
+model PrintRun {
+  id           String    @id @default(cuid())
+  jobOrderId   String?
+  jobOrder     JobOrder? @relation(fields: [jobOrderId], references: [id])
+  dtfOrderId   String?
+  dtfOrder     DtfOrder? @relation(fields: [dtfOrderId], references: [id])
+  machineId    String
+  machine      Machine   @relation(fields: [machineId], references: [id])
+  operatorId   String
+  operator     Staff     @relation(fields: [operatorId], references: [id])
+  shift        String
+  startedAt    DateTime  @default(now())
+  endedAt      DateTime?
+  meterOk      Float     @default(0)
+  meterReject  Float     @default(0)
+  rejectCause  String?
+  notes        String?
+
+  @@index([jobOrderId])
+  @@index([dtfOrderId])
+  @@index([machineId, endedAt])
+  @@index([endedAt])
+}
+
+model PressRun {
+  id          String    @id @default(cuid())
+  jobOrderId  String
+  jobOrder    JobOrder  @relation(fields: [jobOrderId], references: [id])
+  operatorId  String
+  operator    Staff     @relation(fields: [operatorId], references: [id])
+  shift       String
+  process     String
+  sides       Int
+  startedAt   DateTime  @default(now())
+  endedAt     DateTime?
+  pcsOk       Int       @default(0)
+  pcsReject   Int       @default(0)
+  rejectCause String?
+
+  @@index([jobOrderId])
+  @@index([endedAt])
+}
+
+model QcRecord {
+  id          String    @id @default(cuid())
+  jobOrderId  String
+  jobOrder    JobOrder  @relation(fields: [jobOrderId], references: [id])
+  inspectorId String
+  inspector   Staff     @relation("QcInspector", fields: [inspectorId], references: [id])
+  inspected   Int
+  defect      Int       @default(0)
+  defectType  String?
+  defectFrom  String?
+  notes       String?
+  action      String // RELEASE | TAHAN | REWORK | GANTI_BARU
+  category    String? // K1 | K2 | K3
+  deciderId   String?
+  decider     Staff?    @relation("QcDecider", fields: [deciderId], references: [id])
+  decidedAt   DateTime?
+  at          DateTime  @default(now())
+
+  @@index([jobOrderId])
+  @@index([at])
+}
+
+model Delivery {
+  id          String    @id @default(cuid())
+  jobOrderId  String?   @unique
+  jobOrder    JobOrder? @relation(fields: [jobOrderId], references: [id])
+  dtfOrderId  String?   @unique
+  dtfOrder    DtfOrder? @relation(fields: [dtfOrderId], references: [id])
+  channel     String
+  receivedBy  String
+  trackingNo  String?
+  issue       String?
+  onTime      Boolean
+  staffId     String
+  at          DateTime  @default(now())
+
+  @@index([at])
+}
+
+model StockItem {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  category     String
+  name         String
+  color        String?
+  sleeve       String?
+  sizeCategory String?
+  size         String?
+  unit         String
+  quantity     Float    @default(0)
+  reorderPoint Float    @default(0)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  transactions StockTransaction[]
+  counts       StockCount[]
+
+  @@index([category])
+}
+
+model StockTransaction {
+  id          String     @id @default(cuid())
+  itemId      String? // null = titipan pelanggan, bukan stok sendiri
+  item        StockItem? @relation(fields: [itemId], references: [id])
+  jobOrderId  String?
+  jobOrder    JobOrder?  @relation(fields: [jobOrderId], references: [id])
+  type        String // MASUK | KELUAR | RETUR | TITIPAN | PENYESUAIAN
+  lineKey     String? // baris JO yang dipenuhi
+  quantity    Float // selalu positif, kecuali PENYESUAIAN
+  document    String
+  occurredOn  String
+  notes       String?
+  staffId     String
+  createdAt   DateTime   @default(now())
+
+  @@index([jobOrderId])
+  @@index([itemId, createdAt])
+}
+
+model StockCount {
+  id           String    @id @default(cuid())
+  itemId       String
+  item         StockItem @relation(fields: [itemId], references: [id])
+  systemQty    Float
+  physicalQty  Float
+  cause        String?
+  status       String // COCOK | MENUNGGU | DISETUJUI | DITOLAK
+  countedById  String
+  decidedById  String?
+  countedAt    DateTime  @default(now())
+  decidedAt    DateTime?
+
+  @@index([status])
+}
+
+model DailyPlan {
+  date             String   @id
+  operatorsPresent Int
+  loadMinutes      Float
+  dtfMeters        Float
+  issues           String?
+  lockedById       String
+  lockedAt         DateTime @default(now())
+
+  items DailyPlanItem[]
+}
+
+model DailyPlanItem {
+  planDate   String
+  plan       DailyPlan @relation(fields: [planDate], references: [date], onDelete: Cascade)
+  jobOrderId String
+  jobOrder   JobOrder  @relation(fields: [jobOrderId], references: [id])
+
+  @@id([planDate, jobOrderId])
+}
+
+model DailyControl {
+  date        String    @id
+  socForms    Int
+  unpaidOut   Int
+  filledById  String
+  filledAt    DateTime  @default(now())
+  checkedById String?
+  checkedAt   DateTime?
+}
+
+model ActionLog {
+  id           String    @id @default(cuid())
+  foundOn      String
+  point        String
+  problem      String
+  rootCause    String
+  action       String
+  picId        String
+  dueOn        String
+  status       String    @default("DIBUKA") // DIBUKA | SELESAI | TERVERIFIKASI
+  result       String?
+  createdById  String
+  verifiedById String?
+  createdAt    DateTime  @default(now())
+  doneAt       DateTime?
+
+  @@index([status, dueOn])
+}
+
+model ErpSetting {
+  key       String   @id
+  value     Float
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id      String   @id @default(cuid())
+  staffId String?
+  action  String
+  target  String?
+  detail  String?
+  at      DateTime @default(now())
+
+  @@index([at])
+}

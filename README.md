@@ -4,6 +4,8 @@ A self-serve custom apparel e-commerce platform: browse products, design them on
 real canvas editor, get a server-calculated price, and add to cart — without needing to talk to
 an admin first.
 
+The same repository also hosts the internal production ERP at `/erp`; see §13.
+
 This README documents the architecture, what Phase 1 actually ships, and the roadmap for the
 phases that follow. See `AGENTS.md`/`CLAUDE.md` for agent-facing repo conventions.
 
@@ -220,3 +222,47 @@ ink/paper palette (`--color-ink`, `--color-paper`) with a single high-energy acc
 (`--color-accent`, a print-culture orange) rather than a generic AI-purple gradient, `Space
 Grotesk` for display headings paired with `Inter` for body text, and a consistent
 button/card/badge/input vocabulary reused across every page instead of one-off styles.
+
+## 13. ERP produksi (`/erp`)
+
+Aplikasi internal untuk alur produksi, dari data order sampai JO dicocokkan Accounting. Terpisah
+dari tampilan toko: layout, akun (`Staff`), dan sesi sendiri. Antarmukanya berbahasa Indonesia.
+
+**Alur.** Data order → Diterima Leader → Desain dan Gudang → Cetak DTF → Press & sablon → QC &
+packing → Serah terima → Dicocokkan Accounting. Rute mengikuti cara pengerjaan (DTF, sablon manual,
+kaos polos, vendor) dan ditulis di satu tempat: `src/lib/erp/workflow.ts`. Penerima memaraf, lalu
+tanggung jawab pindah kepadanya; tahap berikutnya terkunci sampai tahap sebelumnya selesai.
+
+**Hak akses.** `src/lib/erp/roles.ts` adalah satu-satunya sumber izin, dan `/erp/akses`
+menampilkannya apa adanya. Setiap halaman memeriksa izin lewat `requirePage()`, setiap fungsi di
+`src/lib/erp/service/` memeriksanya lagi sebelum menulis data.
+
+| Lokasi | Isi |
+|---|---|
+| `src/lib/erp/service/` | Aturan bisnis dan transaksi database |
+| `src/lib/erp/totals.ts` | Nilai order, sisa produksi, syarat penyerahan |
+| `src/lib/erp/settings.ts` | Standar dan target, bisa diubah Direktur di `/erp/standar` |
+| `src/app/erp/actions.ts` | Server action, hanya meneruskan ke service |
+| `tests/erp/` | Tes alur dan hak akses (`pnpm test:erp`, memakai database sementara) |
+
+**Menjalankan pertama kali**
+
+```bash
+cp .env.example .env     # isi ERP_ADMIN_USERNAME, ERP_ADMIN_NAME, ERP_ADMIN_PASSWORD
+pnpm install && pnpm db:migrate
+pnpm db:seed:erp         # mesin DTF dan akun Direktur pertama
+pnpm dev                 # buka http://localhost:3000/erp
+```
+
+Akun lain dibuat Human Capital atau Direktur di `/erp/pengguna`. Untuk mencoba dengan data fiktif,
+isi `ERP_DEMO_PASSWORD` lalu jalankan `pnpm db:seed:erp --demo` pada database kosong; satu akun
+dibuat untuk tiap peran (`demo.leader`, `demo.gudang`, dan seterusnya).
+
+**Sebelum dipakai sungguhan**
+
+- Pindah ke Postgres (ganti `provider` di `prisma/schema.prisma`, buat ulang migrasi) dan pasang
+  backup harian. SQLite hanya untuk pengembangan. Pencarian di `/erp/jo` akan membedakan huruf besar
+  di Postgres sampai ditambah `mode: "insensitive"`.
+- Jalankan lewat HTTPS. Cookie sesi tidak dikirim lewat HTTP biasa di mode produksi.
+- Isi master barang dan stok awal. Kaos tidak bisa keluar untuk JO bila stoknya belum tercatat.
+- Siapkan minimal dua operator press per shift, karena yang mengerjakan JO tidak boleh memeriksanya.

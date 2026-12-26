@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:seed": "tsx prisma/seed.ts",
+    "db:seed:erp": "tsx --env-file=.env prisma/seed-erp.ts",
+    "test:erp": "tsx --test tests/erp/*.test.ts",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio"
   },
