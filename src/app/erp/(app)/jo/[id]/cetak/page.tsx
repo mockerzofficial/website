@@ -17,7 +17,7 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
   const job = await findJob(user, (await params).id);
   if (!job) notFound();
   return (
-    <div className="flex flex-col gap-6 bg-white p-6 text-ink print:p-0">
+    <div className="flex flex-col gap-6 bg-white print:gap-4 p-6 text-ink print:p-0">
       <header className="flex items-start justify-between gap-4 border-b-2 border-ink pb-4">
         <div>
           <p className="text-sm">Job order Mockerz</p>
@@ -50,7 +50,20 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
         ]}
       />
       <SizeTable job={job} />
-      <table className="w-full border-collapse text-sm [&_td]:h-9 [&_td]:border [&_td]:border-ink/40 [&_td]:px-2 [&_th]:border [&_th]:border-ink/40 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left">
+      {job.files.some((f) => f.hasPreview) && (
+        <div className="grid grid-cols-3 gap-3">
+          {job.files
+            .filter((f) => f.hasPreview)
+            .map((f) => (
+              <figure key={f.id} className="break-inside-avoid text-xs">
+                {/* eslint-disable-next-line @next/next/no-img-element -- file privat, tidak lewat pengoptimal gambar */}
+                <img src={`/erp/berkas/${f.id}`} alt={`Desain ${f.label}`} className="h-48 w-full bg-neutral-300 print:h-36 object-contain [print-color-adjust:exact]" />
+                <figcaption className="mt-1">{f.label}</figcaption>
+              </figure>
+            ))}
+        </div>
+      )}
+      <table className="w-full border-collapse text-sm [&_td]:h-9 print:[&_td]:h-7 [&_td]:border [&_td]:border-ink/40 [&_td]:px-2 [&_th]:border [&_th]:border-ink/40 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left">
         <thead>
           <tr>
             <th>Tahap</th>

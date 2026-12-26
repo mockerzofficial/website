@@ -33,6 +33,7 @@ export async function finishDesign(actor: Actor, id: string, input: unknown) {
   await prisma.$transaction(async (tx) => {
     const job = await loadJob(tx, actor, id);
     requireOwner(job, "DESAIN", actor);
+    if (job.files.length === 0) fail("Unggah desain yang sudah disetujui dulu, supaya operator bisa melihatnya.");
     const record = { ...data, fileReadyAt, designerId: actor.id };
     await tx.designRecord.upsert({ where: { jobOrderId: id }, create: { jobOrderId: id, ...record }, update: record });
     await complete(tx, job, "DESAIN", actor, data.fileName);

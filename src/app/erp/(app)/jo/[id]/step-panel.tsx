@@ -174,12 +174,13 @@ async function Work({ stepKey, job, user, machines, missing, outstanding }: Prop
         </>
       );
     case "DESAIN":
+      if (job.files.length === 0) return <p className="text-sm text-warning">Unggah desain yang sudah disetujui dulu di bagian Desain.</p>;
       return (
         <ActionForm action={finishDesignAction.bind(null, id)} submit="File siap, selesai">
           <Grid>
             <TextField label="Jam ACC pelanggan (WITA)" name="approvedAt" type="datetime-local" max={toLocalInput(new Date())} required />
             <TextField label="Jumlah revisi" name="revisions" type="number" min={0} defaultValue={0} required />
-            <TextField label="Nama file siap cetak" name="fileName" required className="sm:col-span-2" />
+            <TextField label="Nama file siap cetak" name="fileName" defaultValue={job.files.at(-1)?.fileName} required className="sm:col-span-2" />
           </Grid>
         </ActionForm>
       );

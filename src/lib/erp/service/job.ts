@@ -49,6 +49,7 @@ export const jobInclude = {
   prints: { include: { operator: true, machine: true }, orderBy: { startedAt: "asc" } },
   qcs: { include: { inspector: true, decider: true }, orderBy: { at: "asc" } },
   design: true,
+  files: { where: { removedAt: null }, include: { uploadedBy: { select: { name: true } } }, orderBy: { uploadedAt: "asc" } },
   delivered: true,
   sales: true,
 } satisfies Prisma.JobOrderInclude;

@@ -471,6 +471,7 @@ model Staff {
   sessions   StaffSession[]
   salesOrder JobOrder[]
   steps      JobStep[]      @relation("StepOwner")
+  designs    DesignFile[]
   takeovers  JobStep[]      @relation("StepPendingOwner")
   events     JobEvent[]
   prints     PrintRun[]
@@ -535,6 +536,7 @@ model JobOrder {
   events    JobEvent[]
   payments  OrderPayment[]
   design    DesignRecord?
+  files     DesignFile[]
   prints    PrintRun[]
   presses   PressRun[]
   qcs       QcRecord[]
@@ -597,6 +599,27 @@ model JobEvent {
   at         DateTime @default(now())
 
   @@index([jobOrderId, at])
+}
+
+// Desain yang sudah disetujui pelanggan. Isinya di folder unggahan, bukan di database.
+// File yang diganti hanya ditandai, supaya versi lama tetap bisa ditelusuri.
+model DesignFile {
+  id           String    @id @default(cuid())
+  jobOrderId   String
+  jobOrder     JobOrder  @relation(fields: [jobOrderId], references: [id], onDelete: Cascade)
+  label        String
+  fileName     String
+  mime         String
+  size         Int
+  width        Int?
+  height       Int?
+  hasPreview   Boolean // PDF ditampilkan apa adanya
+  uploadedById String
+  uploadedBy   Staff     @relation(fields: [uploadedById], references: [id])
+  uploadedAt   DateTime  @default(now())
+  removedAt    DateTime?
+
+  @@index([jobOrderId])
 }
 
 model DesignRecord {

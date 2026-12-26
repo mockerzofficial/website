@@ -237,6 +237,10 @@ tanggung jawab pindah kepadanya; tahap berikutnya terkunci sampai tahap sebelumn
 Satu dokumen hanya boleh punya satu JO. JO dari SO mendapat nomor fakturnya saat ditutup
 Accounting, dan keduanya bisa dicari di `/erp/jo`.
 
+**File desain** (PNG, JPG, WebP, TIFF, PDF, maksimal 50 MB) diunggah Sales selama memegang data
+order atau Designer selama memegang tahap Desain, lalu terkunci. File disimpan di `ERP_UPLOAD_DIR`,
+di luar folder publik, dan hanya dilayani `/erp/berkas/[id]` setelah pemeriksaan akses.
+
 **Hak akses.** `src/lib/erp/roles.ts` adalah satu-satunya sumber izin, dan `/erp/akses`
 menampilkannya apa adanya. Setiap halaman memeriksa izin lewat `requirePage()`, setiap fungsi di
 `src/lib/erp/service/` memeriksanya lagi sebelum menulis data.
@@ -267,6 +271,8 @@ dibuat untuk tiap peran (`demo.leader`, `demo.gudang`, dan seterusnya).
 - Pindah ke Postgres (ganti `provider` di `prisma/schema.prisma`, buat ulang migrasi) dan pasang
   backup harian. SQLite hanya untuk pengembangan. Pencarian di `/erp/jo` akan membedakan huruf besar
   di Postgres sampai ditambah `mode: "insensitive"`.
+- Arahkan `ERP_UPLOAD_DIR` ke folder tetap di server dan backup bersama database. Hosting tanpa disk
+  tetap (serverless) akan kehilangan file desain. Batas unggah di reverse proxy minimal 50 MB.
 - Jalankan lewat HTTPS. Cookie sesi tidak dikirim lewat HTTP biasa di mode produksi.
 - Isi master barang dan stok awal. Kaos tidak bisa keluar untuk JO bila stoknya belum tercatat.
 - Siapkan minimal dua operator press per shift, karena yang mengerjakan JO tidak boleh memeriksanya.

@@ -47,6 +47,8 @@ export const CHANNELS = {
   Dikirim: ["Internal Kurir", "Ekspedisi"],
 } as const;
 
+export const DESIGN_LABELS = ["Mockup", "Depan", "Belakang", "Lengan kiri", "Lengan kanan", "File cetak", "Lainnya"];
+
 export const SHIFTS = ["Shift 1", "Shift 2"];
 export const PRINT_REJECT_CAUSES = [
   "Layout / salah file",

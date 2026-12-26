@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import sharp from "sharp";
 import { after, before, test } from "node:test";
 import type { Actor } from "../../src/lib/erp/errors";
 import type { Role } from "../../src/lib/erp/roles";
@@ -11,10 +12,12 @@ import type { StepKey } from "../../src/lib/erp/workflow";
 // Database sementara; alamatnya harus terpasang sebelum Prisma dimuat.
 const dir = mkdtempSync(join(tmpdir(), "erp-test-"));
 process.env.DATABASE_URL = `file:${join(dir, "test.db")}`;
+process.env.ERP_UPLOAD_DIR = join(dir, "uploads");
 
 const load = async () => ({
   prisma: (await import("../../src/lib/prisma")).prisma,
   job: await import("../../src/lib/erp/service/job"),
+  design: await import("../../src/lib/erp/service/design"),
   production: await import("../../src/lib/erp/service/production"),
   express: await import("../../src/lib/erp/service/express"),
   stock: await import("../../src/lib/erp/service/stock"),
@@ -83,9 +86,14 @@ async function press(who: string, id: string, ok: number, reject = 0) {
   const run = await m.prisma.pressRun.findFirstOrThrow({ where: { jobOrderId: id, endedAt: null } });
   await m.production.endPress(people[who], id, run.id, { pcsOk: String(ok), pcsReject: String(reject), rejectCause: reject ? "Posisi miring" : "" });
 }
+const picture = (format: "png" | "tiff" = "png") =>
+  sharp({ create: { width: 40, height: 20, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0.5 } } }).toFormat(format).toBuffer();
+const upload = async (who: string, id: string, data?: Buffer) =>
+  m.design.addDesign(people[who], id, { label: "Depan", fileName: "desain.png" }, data ?? (await picture()));
 async function toPress(extra: Record<string, string> = {}, payment?: string) {
   const id = await accepted(extra, payment);
   await accept("designer", id, "DESAIN");
+  await upload("designer", id);
   await m.production.finishDesign(people.designer, id, { approvedAt: `${m.time.today()}T00:00`, revisions: "0", fileName: "a.tiff" });
   await accept("gudang", id, "GUDANG");
   await issue(id, 10);
@@ -128,6 +136,35 @@ test("JO dari Faktur ditutup dengan nomor yang sama", async () => {
   await accept("accounting", id, "TUTUP");
   await m.production.closeJob(people.accounting, id, {});
   assert.equal((await m.job.findJob(people.leader, id))?.invoiceNumber, "INV.77");
+});
+
+test("desain: wajib ada, terkunci setelah selesai, dan hanya dibaca yang berhak", async () => {
+  const id = await accepted();
+  await assert.rejects(upload("designer", id), /hanya bisa diubah/, "belum diparaf");
+  await accept("designer", id, "DESAIN");
+  const finish = () => m.production.finishDesign(people.designer, id, { approvedAt: `${m.time.today()}T00:00`, revisions: "0", fileName: "a.tiff" });
+  await assert.rejects(finish(), /Unggah desain/);
+  await assert.rejects(upload("sales", id), /hanya bisa diubah/);
+  await assert.rejects(upload("designer", id, Buffer.from("<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'/>")), /tidak bisa dibaca/);
+  await assert.rejects(upload("designer", id, Buffer.from("<script>alert(1)</script>")), /tidak bisa dibaca/);
+  const count = () => readdirSync(process.env.ERP_UPLOAD_DIR!).length;
+  await upload("designer", id, await picture("tiff"));
+  const [file] = (await m.job.findJob(people.leader, id))!.files;
+  assert.deepEqual([file.mime, file.width, file.height], ["image/tiff", 40, 20]);
+  assert.equal((await m.design.readDesign(people.press1, file.id, false))?.mime, "image/webp");
+  assert.equal((await m.design.readDesign(people.press1, file.id, true))?.mime, "image/tiff");
+  assert.equal(await m.design.readDesign(people.salesGowa, file.id, false), null);
+  await assert.rejects(m.design.readDesign(people.hc, file.id, false), /tidak punya akses/);
+  const stored = count();
+  await m.design.removeDesign(people.designer, file.id);
+  assert.equal(count(), stored, "versi lama tetap disimpan");
+  assert.equal(await m.design.readDesign(people.press1, file.id, false), null);
+  await assert.rejects(finish(), /Unggah desain/);
+  await upload("designer", id);
+  await finish();
+  await assert.rejects(upload("designer", id), /hanya bisa diubah/);
+  const [locked] = (await m.job.findJob(people.leader, id))!.files;
+  await assert.rejects(m.design.removeDesign(people.designer, locked.id), /hanya bisa diubah/);
 });
 
 test("data tidak lengkap dan DP kurang tidak bisa diserahkan ke Leader", async () => {

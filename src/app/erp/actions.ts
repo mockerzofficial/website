@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { clearSessionCookie, currentUser, sessionToken, setSessionCookie } from "@/lib/erp/auth";
 import { type Actor, ErpError, fail } from "@/lib/erp/errors";
 import * as control from "@/lib/erp/service/control";
+import * as design from "@/lib/erp/service/design";
 import * as express from "@/lib/erp/service/express";
 import * as job from "@/lib/erp/service/job";
 import * as plan from "@/lib/erp/service/plan";
@@ -119,6 +120,8 @@ export const shortageAction = async (id: string, form: FormData) =>
 
 // ── Produksi ───────────────────────────────────────────────────────────────
 
+export const removeDesignAction = async (fileId: string) =>
+  run([fileId], "File ditarik.", (a) => design.removeDesign(a, fileId));
 export const finishDesignAction = async (id: string, form: FormData) =>
   run([id], "Desain selesai.", (a) => production.finishDesign(a, id, fields(form)));
 export const issueShirtsAction = async (id: string, form: FormData) =>

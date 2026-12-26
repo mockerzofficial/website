@@ -1,7 +1,9 @@
+import sharp from "sharp";
 import { prisma } from "../src/lib/prisma";
 import { hashPassword, MIN_PASSWORD } from "../src/lib/erp/password";
 import { type Actor } from "../src/lib/erp/errors";
 import { isRole, type Role, ROLE_KEYS, ROLES } from "../src/lib/erp/roles";
+import { addDesign } from "../src/lib/erp/service/design";
 import * as express from "../src/lib/erp/service/express";
 import * as job from "../src/lib/erp/service/job";
 import * as production from "../src/lib/erp/service/production";
@@ -110,6 +112,8 @@ async function demo() {
   await job.submitJob(sales, pressing);
   await accept("leader", pressing, "TERIMA");
   await accept("designer", pressing, "DESAIN");
+  const art = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><text x="600" y="480" font-family="sans-serif" font-size="170" font-weight="700" fill="#fff" text-anchor="middle">CONTOH</text></svg>`;
+  await addDesign(as("designer"), pressing, { label: "Depan", fileName: "contoh-3.png" }, await sharp(Buffer.from(art)).png().toBuffer());
   await production.finishDesign(as("designer"), pressing, { approvedAt: `${today()}T00:00`, revisions: "1", fileName: "contoh-3.tiff" });
   await accept("gudang", pressing, "GUDANG");
   for (const size of ["M", "L"]) {

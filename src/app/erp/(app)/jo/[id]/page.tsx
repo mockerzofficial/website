@@ -15,6 +15,7 @@ import { production } from "@/lib/erp/totals";
 import { routeSteps, type StepKey, STEPS } from "@/lib/erp/workflow";
 import { approveCreditAction, cancelJobAction, payJobAction, reviseJobAction, shortageAction } from "../../../actions";
 import { PaymentFields } from "../../fields";
+import { DesignPanel } from "./design-panel";
 import { SizeTable } from "./size-table";
 import { StepPanel } from "./step-panel";
 
@@ -88,6 +89,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 
       <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
         <div className="flex min-w-0 flex-col gap-4">
+          <DesignPanel job={job} user={user} />
           {active &&
             route
               .filter((key) => ["MENUNGGU", "DIKERJAKAN"].includes(step(key).status) || (key === "GUDANG" && needsReplacement))
