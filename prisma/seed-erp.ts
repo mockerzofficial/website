@@ -65,7 +65,8 @@ async function demo() {
   }
 
   const order = (n: number, extra: Record<string, string> = {}) => ({
-    soNumber: `CONTOH-${1000 + n}`,
+    documentType: "SO",
+    number: `SO/CONTOH/${1000 + n}`,
     branch: "Antang",
     orderDate: today(),
     deadline: `${addDays(today(), 3)}T17:00`,

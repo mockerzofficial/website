@@ -2,13 +2,13 @@ import { type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { type Actor, fail, requirePermission } from "../errors";
-import { checkbox, day, decimal, localDateTime, oneOf, optionalText, parse, text, whole } from "../input";
+import { checkbox, day, decimal, documentNumber, localDateTime, oneOf, optionalText, parse, text, whole } from "../input";
 import {
   BRANCH_NAMES,
-  BRANCHES,
   CASH_METHODS,
   CUSTOMER_SHIRT,
   DELIVERIES,
+  DOCUMENT_TYPES,
   MAX_ITEMS,
   type Method,
   METHODS,
@@ -130,6 +130,8 @@ export async function missingFor(job: Job) {
 // ── Data order (Sales) ─────────────────────────────────────────────────────
 
 const orderSchema = z.object({
+  documentType: oneOf("Jenis dokumen", DOCUMENT_TYPES),
+  number: documentNumber("Nomor dokumen Accurate"),
   orderDate: day("Tanggal order"),
   deadline: localDateTime("Deadline"),
   customerName: text("Nama pelanggan", 120),
@@ -182,29 +184,27 @@ function parseOrder(input: RawInput) {
   return { data, items: parseItems(input) };
 }
 
+/** Satu dokumen Accurate hanya boleh punya satu JO, supaya pelacakan tidak bercabang. */
+async function requireFreeNumber(number: string, exceptId?: string) {
+  const taken = await prisma.jobOrder.findFirst({
+    where: { OR: [{ number }, { invoiceNumber: number }], NOT: { id: exceptId } },
+  });
+  if (!taken) return;
+  if (taken.number === number) fail(`Nomor ${number} sudah dipakai JO lain. Periksa nomornya di Accurate.`);
+  fail(`Faktur ${number} sudah tercatat untuk JO ${taken.number}. Order ini tidak perlu JO baru.`);
+}
+
 export async function createJob(actor: Actor, input: RawInput): Promise<string> {
   requirePermission(actor, "jo.buat");
   const { data, items } = parseOrder(input);
-  const { soNumber, branch } = parse(
-    z.object({
-      soNumber: text("Nomor SO Accurate", 40).refine((v) => v.replace(/\D/g, "").length >= 4, "Nomor SO minimal memuat 4 digit."),
-      branch: oneOf("Cabang", BRANCH_NAMES),
-    }),
-    input,
-  );
+  const { branch } = parse(z.object({ branch: oneOf("Cabang", BRANCH_NAMES) }), input);
   if (actor.branch && branch !== actor.branch) fail(`Anda hanya boleh membuat JO cabang ${actor.branch}.`);
-  const code = Object.entries(BRANCHES).find(([, name]) => name === branch)![0];
-  const number = code + soNumber.replace(/\D/g, "").slice(-4);
-  if (await prisma.jobOrder.findUnique({ where: { number } })) {
-    fail(`Nomor JO ${number} sudah dipakai. Periksa nomor SO; nomor JO tidak boleh dipakai ulang.`);
-  }
+  await requireFreeNumber(data.number);
   const settings = await getSettings();
   return prisma.$transaction(async (tx) => {
     const job = await tx.jobOrder.create({
       data: {
         ...data,
-        number,
-        soNumber,
         branch,
         salesId: actor.id,
         items: { create: items },
@@ -222,6 +222,7 @@ export async function createJob(actor: Actor, input: RawInput): Promise<string> 
 export async function updateJob(actor: Actor, id: string, input: RawInput) {
   requirePermission(actor, "jo.buat");
   const { data, items } = parseOrder(input);
+  await requireFreeNumber(data.number, id);
   await prisma.$transaction(async (tx) => {
     const job = await loadJob(tx, actor, id);
     requireOwner(job, "ORDER", actor);
@@ -245,7 +246,7 @@ export async function updateJob(actor: Actor, id: string, input: RawInput) {
       where: { id },
       data: { ...data, creditApprovedBy: keepCredit ? job.creditApprovedBy : null, items: { create: items } },
     });
-    await logEvent(tx, job, actor, "DATA DIUBAH", "ORDER");
+    await logEvent(tx, job, actor, "DATA DIUBAH", "ORDER", data.number === job.number ? null : `Nomor ${job.number} menjadi ${data.number}`);
   });
 }
 

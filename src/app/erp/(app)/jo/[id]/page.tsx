@@ -55,7 +55,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
 
   return (
     <>
-      <PageHead title={job.number} note={`${job.customerName}, ${job.branch}, SO ${job.soNumber}`}>
+      <PageHead title={job.number} note={`${job.customerName}, ${job.branch}`}>
         <LinkButton href={`/erp/jo/${id}/cetak`} size="sm" variant="outline">
           Lembar cetak
         </LinkButton>
@@ -151,6 +151,8 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
           <Section title="Data order">
             <Facts
               rows={[
+                ["Dokumen Accurate", `${job.documentType} ${job.number}`],
+                ...(job.documentType === "SO" ? ([["Faktur", job.invoiceNumber]] as [string, string | null][]) : []),
                 ["Dibuat", `${job.sales.name}, ${formatDay(job.orderDate)}`],
                 ...(contact ? ([["Nomor WA", job.phone]] as [string, string | null][]) : []),
                 ["Penyerahan", job.delivery],

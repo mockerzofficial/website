@@ -1,7 +1,8 @@
 // Pilihan dropdown. Sumber: LKH, tab "Opsi dropdown" dan "Standar".
 
-export const BRANCHES = { AT: "Antang", GW: "Gowa", BN: "Bone", PL: "Palopo" } as const;
-export const BRANCH_NAMES = Object.values(BRANCHES);
+export const BRANCH_NAMES = ["Antang", "Gowa", "Bone", "Palopo"];
+/** Dokumen Accurate yang nomornya menjadi nomor JO. */
+export const DOCUMENT_TYPES = ["SO", "Faktur"];
 
 export const ORDER_TYPES = ["Sablon kaos", "Corporate", "Kaos polos", "Konveksi", "DTF"];
 export const METHODS = {

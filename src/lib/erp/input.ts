@@ -4,6 +4,9 @@ import { isDay } from "./time";
 
 export const text = (label: string, max = 200) =>
   z.string({ error: `${label} wajib diisi.` }).trim().min(1, `${label} wajib diisi.`).max(max, `${label} terlalu panjang.`);
+/** Nomor dokumen Accurate, disimpan utuh; hanya spasi dan huruf besar yang diseragamkan. */
+export const documentNumber = (label: string) =>
+  text(label, 60).transform((v) => v.replace(/\s+/g, " ").toUpperCase());
 export const optionalText = (max = 500) =>
   z.string().trim().max(max, "Isian terlalu panjang.").optional().transform((v) => v || null);
 export const oneOf = (label: string, values: readonly string[]) =>

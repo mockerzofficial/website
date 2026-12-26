@@ -52,7 +52,7 @@ after(async () => {
 });
 
 const order = (extra: Record<string, string> = {}) => ({
-  soNumber: `SO-${++serial}`, branch: "Antang", orderDate: m.time.today(), deadline: `${m.time.addDays(m.time.today(), 2)}T17:00`,
+  documentType: "SO", number: `SO.2026.12.${++serial}`, branch: "Antang", orderDate: m.time.today(), deadline: `${m.time.addDays(m.time.today(), 2)}T17:00`,
   customerName: "Uji", phone: "08", orderType: "Sablon kaos", method: "DTF", priority: "Normal", shirtSource: "Stok toko", product: "Kaos combed 30s",
   mockupApproved: "on", approvalEvidence: "chat", printPosition: "dada", printSides: "1", dtfMeters: "2", dtfPricePerMeter: "10000",
   paymentMethod: "Transfer", delivery: "Diambil", "item.0.color": "Hitam", "item.0.sleeve": "Pendek", "item.0.sizeCategory": "Dewasa",
@@ -114,7 +114,20 @@ test("JO DTF berjalan dari Sales sampai Accounting", async () => {
   const jo = await m.prisma.jobOrder.findUniqueOrThrow({ where: { id }, include: { delivered: true } });
   assert.equal(jo.status, "SELESAI");
   assert.equal(jo.delivered?.onTime, true);
-  assert.match(jo.number, /^AT\d{4}$/);
+  assert.match(jo.number, /^SO\.2026\.12\.\d+$/, "nomor JO sama dengan nomor SO");
+  assert.equal(jo.invoiceNumber, "F-1");
+  await assert.rejects(m.job.createJob(people.sales, order({ documentType: "Faktur", number: "f-1" })), /sudah tercatat untuk JO SO\.2026/);
+});
+
+test("JO dari Faktur ditutup dengan nomor yang sama", async () => {
+  const id = await toQc({ documentType: "Faktur", number: "INV.77" });
+  await m.production.recordQc(people.press2, id, { inspected: "10", defect: "0" });
+  await m.production.finishQc(people.press2, id);
+  await accept("sales", id, "SERAH");
+  await m.production.deliverJob(people.sales, id, { channel: "Ojol", receivedBy: "Uji" });
+  await accept("accounting", id, "TUTUP");
+  await m.production.closeJob(people.accounting, id, {});
+  assert.equal((await m.job.findJob(people.leader, id))?.invoiceNumber, "INV.77");
 });
 
 test("data tidak lengkap dan DP kurang tidak bisa diserahkan ke Leader", async () => {
@@ -123,8 +136,13 @@ test("data tidak lengkap dan DP kurang tidak bisa diserahkan ke Leader", async (
 });
 
 test("nomor JO tidak boleh dipakai ulang", async () => {
-  await m.job.createJob(people.sales, order({ soNumber: "SO-A-9999" }));
-  await assert.rejects(m.job.createJob(people.sales, order({ soNumber: "SO-B-9999" })), /sudah dipakai/);
+  await m.job.createJob(people.sales, order({ number: "SO-A-9999" }));
+  await assert.rejects(m.job.createJob(people.sales, order({ number: " so-a-9999 " })), /sudah dipakai/);
+  await m.job.createJob(people.sales, order({ number: "SO-B-9999" })); // 4 digit akhir sama bukan bentrok
+  const id = await m.job.createJob(people.sales, order({ number: "SO-SALAH" }));
+  await assert.rejects(m.job.updateJob(people.sales, id, order({ number: "SO-A-9999" })), /sudah dipakai/);
+  await m.job.updateJob(people.sales, id, order({ number: "SO-BENAR" }));
+  assert.equal((await m.job.findJob(people.sales, id))?.number, "SO-BENAR");
 });
 
 test("peran lain, cabang lain, dan bukan pemegang ditolak", async () => {

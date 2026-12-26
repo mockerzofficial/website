@@ -493,8 +493,9 @@ model StaffSession {
 
 model JobOrder {
   id               String    @id @default(cuid())
-  number           String    @unique // kode cabang + 4 digit terakhir nomor SO
-  soNumber         String
+  number           String    @unique // sama persis dengan nomor SO atau Faktur di Accurate
+  documentType     String    @default("SO") // SO | Faktur
+  invoiceNumber    String? // faktur Accurate, terisi saat JO ditutup atau sejak awal bila JO dari Faktur
   branch           String
   salesId          String
   sales            Staff     @relation(fields: [salesId], references: [id])

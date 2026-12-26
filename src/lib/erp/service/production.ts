@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { type Actor, fail, requirePermission } from "../errors";
-import { checkbox, decimal, localDateTime, oneOf, optionalText, parse, text, whole } from "../input";
+import { checkbox, decimal, documentNumber, localDateTime, oneOf, optionalText, parse, text, whole } from "../input";
 import {
   CASH_METHODS,
   CHANNELS,
@@ -421,14 +421,15 @@ export async function deliverExpress(actor: Actor, dtfOrderId: string, input: un
 }
 
 export async function closeJob(actor: Actor, id: string, input: unknown) {
-  const { invoice } = parse(z.object({ invoice: text("Nomor faktur Accurate", 60) }), input);
   await prisma.$transaction(async (tx) => {
     const job = await loadJob(tx, actor, id);
+    // JO dari Faktur sudah memakai nomor fakturnya sendiri.
+    const invoice = job.documentType === "Faktur" ? job.number : parse(z.object({ invoice: documentNumber("Nomor faktur Accurate") }), input).invoice;
     const { outstanding } = await moneyOf(job);
     if (outstanding > 0 && !(job.paymentMethod === "Tempo" && job.creditApprovedBy)) {
       fail("Masih ada sisa tagihan. Kembalikan JO ke tahap serah terima.");
     }
     await complete(tx, job, "TUTUP", actor, `Faktur ${invoice}${outstanding > 0 ? `, piutang Rp${outstanding.toLocaleString("id-ID")}` : ""}`);
-    await tx.jobOrder.update({ where: { id }, data: { status: "SELESAI", closedAt: new Date() } });
+    await tx.jobOrder.update({ where: { id }, data: { status: "SELESAI", invoiceNumber: invoice, closedAt: new Date() } });
   });
 }

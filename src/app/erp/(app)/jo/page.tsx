@@ -37,7 +37,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       VIEWS[view].where(),
       step ? { steps: { some: { key: step, status: { in: ["MENUNGGU", "DIKERJAKAN"] } } } } : {},
       branch ? { branch } : {},
-      q ? { OR: [{ number: { contains: q.toUpperCase() } }, { soNumber: { contains: q } }, { customerName: { contains: q } }] } : {},
+      q ? { OR: [{ number: { contains: q.toUpperCase() } }, { invoiceNumber: { contains: q.toUpperCase() } }, { customerName: { contains: q } }] } : {},
     ],
   };
   const [jobs, total] = await Promise.all([
@@ -54,7 +54,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         )}
       </PageHead>
       <form className="mb-4 flex flex-wrap gap-2">
-        <Input name="q" defaultValue={q} placeholder="Nomor JO, SO, atau pelanggan" aria-label="Cari" className="h-9 w-full sm:w-64" />
+        <Input name="q" defaultValue={q} placeholder="Nomor SO, faktur, atau pelanggan" aria-label="Cari" className="h-9 w-full sm:w-64" />
         <Select name="lihat" defaultValue={view} aria-label="Status" className="h-9 w-auto">
           {Object.entries(VIEWS).map(([key, v]) => (
             <option key={key} value={key}>

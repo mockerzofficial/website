@@ -4,6 +4,7 @@ import { Input, Select } from "@/components/ui/input";
 import {
   BRANCH_NAMES,
   DELIVERIES,
+  DOCUMENT_TYPES,
   MAX_ITEMS,
   METHODS,
   ORDER_TYPES,
@@ -19,18 +20,15 @@ import { type Job } from "@/lib/erp/service/job";
 import { toLocalInput, today } from "@/lib/erp/time";
 import { type ActionState } from "../../actions";
 
-/** Satu form untuk JO baru dan perbaikan data. Nomor SO dan cabang tidak bisa diubah. */
+/** Satu form untuk JO baru dan perbaikan data. Cabang tidak bisa diubah. */
 export function OrderForm({ job, branch, action }: { job?: Job; branch?: string | null; action: (form: FormData) => Promise<ActionState> }) {
   return (
     <ActionForm action={action} submit={job ? "Simpan perubahan" : "Buat JO"} className="gap-4">
       <Section title="Order">
         <Grid className="lg:grid-cols-4">
-          {!job && (
-            <>
-              <TextField label="Nomor SO Accurate" name="soNumber" hint="Nomor JO diambil dari 4 digit terakhir" required />
-              <SelectField label="Cabang" name="branch" options={branch ? [branch] : BRANCH_NAMES} />
-            </>
-          )}
+          <SelectField label="Dokumen Accurate" name="documentType" options={DOCUMENT_TYPES} defaultValue={job?.documentType} hint="Pilih Faktur hanya bila tidak ada SO" />
+          <TextField label="Nomor dokumen" name="number" defaultValue={job?.number} autoComplete="off" hint="Salin utuh dari Accurate, menjadi nomor JO" required />
+          {!job && <SelectField label="Cabang" name="branch" options={branch ? [branch] : BRANCH_NAMES} />}
           <TextField label="Tanggal order" name="orderDate" type="date" defaultValue={job?.orderDate ?? today()} required />
           <TextField label="Deadline (WITA)" name="deadline" type="datetime-local" defaultValue={job && toLocalInput(job.deadline)} required />
           <SelectField label="Jenis order" name="orderType" options={ORDER_TYPES} defaultValue={job?.orderType} />

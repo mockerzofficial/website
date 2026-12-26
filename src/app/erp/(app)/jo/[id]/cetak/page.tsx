@@ -21,7 +21,7 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
       <header className="flex items-start justify-between gap-4 border-b-2 border-ink pb-4">
         <div>
           <p className="text-sm">Job order Mockerz</p>
-          <h1 className="font-display text-4xl font-semibold">{job.number}</h1>
+          <h1 className="font-display text-3xl break-all font-semibold">{job.number}</h1>
           {job.revision > 0 && <p className="mt-1 text-lg font-semibold text-danger">REVISI {job.revision}. Lembar sebelumnya tidak berlaku.</p>}
           {job.status === "BATAL" && <p className="mt-1 text-lg font-semibold text-danger">DIBATALKAN</p>}
         </div>
@@ -36,7 +36,8 @@ export default async function PrintJobPage({ params }: { params: Promise<{ id: s
       <Facts
         rows={[
           ["Pelanggan", job.customerName],
-          ["Cabang dan SO", `${job.branch}, ${job.soNumber}`],
+          ["Cabang", job.branch],
+          ["Dokumen Accurate", job.documentType],
           ["Produk", [job.product, job.material].filter(Boolean).join(", ")],
           ["Sumber kaos", job.shirtSource],
           ["Pengerjaan", METHODS[job.method as Method]],

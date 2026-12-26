@@ -319,7 +319,11 @@ async function Work({ stepKey, job, user, machines, missing, outstanding }: Prop
     case "TUTUP":
       return (
         <ActionForm action={closeJobAction.bind(null, id)} submit="Cocok, tutup JO">
-          <TextField label="Nomor faktur Accurate" name="invoice" required className="sm:w-80" />
+          {job.documentType === "Faktur" ? (
+            <p className="text-sm">Faktur Accurate: {job.number}</p>
+          ) : (
+            <TextField label="Nomor faktur Accurate" name="invoice" autoComplete="off" required className="sm:w-80" />
+          )}
         </ActionForm>
       );
     default:

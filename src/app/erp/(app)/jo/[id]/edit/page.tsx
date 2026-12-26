@@ -16,7 +16,7 @@ export default async function EditJobPage({ params }: { params: Promise<{ id: st
   if (!job || job.status !== "AKTIF" || step?.status !== "DIKERJAKAN" || step.ownerId !== user.id) notFound();
   return (
     <>
-      <PageHead title={`Ubah data ${job.number}`} note={`SO ${job.soNumber}, cabang ${job.branch}`} />
+      <PageHead title={`Ubah data ${job.number}`} note={`Cabang ${job.branch}`} />
       <OrderForm job={job} action={updateJobAction.bind(null, id)} />
     </>
   );

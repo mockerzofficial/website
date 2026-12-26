@@ -233,6 +233,10 @@ packing → Serah terima → Dicocokkan Accounting. Rute mengikuti cara pengerja
 kaos polos, vendor) dan ditulis di satu tempat: `src/lib/erp/workflow.ts`. Penerima memaraf, lalu
 tanggung jawab pindah kepadanya; tahap berikutnya terkunci sampai tahap sebelumnya selesai.
 
+**Nomor JO** sama persis dengan nomor SO di Accurate, atau nomor Faktur bila order tidak punya SO.
+Satu dokumen hanya boleh punya satu JO. JO dari SO mendapat nomor fakturnya saat ditutup
+Accounting, dan keduanya bisa dicari di `/erp/jo`.
+
 **Hak akses.** `src/lib/erp/roles.ts` adalah satu-satunya sumber izin, dan `/erp/akses`
 menampilkannya apa adanya. Setiap halaman memeriksa izin lewat `requirePage()`, setiap fungsi di
 `src/lib/erp/service/` memeriksanya lagi sebelum menulis data.
