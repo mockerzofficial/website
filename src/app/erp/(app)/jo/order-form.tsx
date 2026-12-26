@@ -55,7 +55,7 @@ export function OrderForm({ job, branch, action }: { job?: Job; branch?: string 
 
       <Section title="Rincian kaos">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[60rem] text-sm [&_td]:py-1 [&_td]:pr-2 [&_th]:pr-2 [&_th]:pb-1 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:text-ink-soft">
+          <table className="w-full min-w-[56rem] text-sm [&_td]:py-1 [&_td]:pr-2 [&_th]:pr-2 [&_th]:pb-1 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:text-ink-soft">
             <thead>
               <tr>
                 <th>Warna</th>
@@ -92,7 +92,7 @@ export function OrderForm({ job, branch, action }: { job?: Job; branch?: string 
                     </td>
                     {SIZES.map((s) => (
                       <td key={s.field}>
-                        <Input {...props(s.field)} type="number" min={0} defaultValue={item?.[s.field] || ""} className="h-9 w-14 px-2" />
+                        <Input {...props(s.field)} type="number" min={0} defaultValue={item?.[s.field] || ""} className="h-9 w-12 px-2" />
                       </td>
                     ))}
                     <td>
